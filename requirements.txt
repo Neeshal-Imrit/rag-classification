@@ -1,0 +1,10 @@
+torch
+transformers
+pandas
+pyarrow
+scikit-learn
+pytest
+faiss-cpu
+numpy
+openai
+azure-identity
