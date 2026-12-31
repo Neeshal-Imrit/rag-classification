@@ -1,4 +1,5 @@
 """Index the fit articles in FAISS and classify test articles by a vote of the 5 nearest."""
+import argparse
 import time
 
 import faiss
@@ -36,15 +37,22 @@ def vote(scores, labels, classes=4):
 
 
 def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("--query-tokens", type=int, default=0,
+                   help="tokens embed.py used for the test split")
+    p.add_argument("--price", type=float, default=0.02, help="USD per 1M embedding tokens")
+    a = p.parse_args()
     fit, test = load("fit"), load("test")
     index = build_index(np.load(DATA / "emb_fit.npy"))
     faiss.write_index(index, str(DATA / "fit.faiss"))
+    # Search time only: embedding the query is a separate Azure call, not timed here.
     start = time.time()
     scores, ids = search(index, np.load(DATA / "emb_test.npy"))
     np.save(DATA / "test_neighbours.npy", ids)  # reused by the RAG prompt in step 2
     test["pred"] = vote(scores, fit.label.to_numpy()[ids])
     print(save_run("retrieval_only", f"faiss-top{K}", "test", test,
-                   time.time() - start, train_size=len(fit)))
+                   time.time() - start, a.query_tokens * a.price / 1e6,
+                   train_size=len(fit)))
 
 
 if __name__ == "__main__":
