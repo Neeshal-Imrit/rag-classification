@@ -2,7 +2,8 @@
 
 Does retrieving similar labelled articles help an LLM separate Business from Sci/Tech news?
 This compares DistilBERT, FAISS retrieval, an LLM alone and RAG on the AG News dataset.
-DistilBERT and retrieval have full results. The LLM alone and RAG have been tried on 300 articles.
+**Answer:** yes, by a lot. RAG lifts gpt-4.1-mini from 83.1% to 91.7% accuracy. But a plain vote among the
+same retrieved articles does slightly better (92.3%), far more cheaply.
 
     pip install -r requirements.txt
     python src/data.py                                  # download, check, split
@@ -22,26 +23,25 @@ Set these for the Azure steps:
 
 If the DistilBERT download is blocked, set `HF_HUB_DISABLE_XET=1`.
 
-## Results
+## Results on the 7,600 test articles
 
-Full test set (7,600 articles):
-
-| Method | Labelled articles used | Accuracy | Macro-F1 | Business/Sci-Tech mix-ups |
+| Method | Accuracy | Macro-F1 | Business/Sci-Tech mix-ups | Cost per 1,000 articles |
 | --- | --- | --- | --- | --- |
-| DistilBERT, 1 epoch | 20,000 | 91.8% | 0.918 | 310 |
-| Retrieval only (FAISS, vote of 5) | 108,000 | 92.3% | 0.923 | 272 |
+| Retrieval only (FAISS, vote of 5) | 92.3% | 0.923 | 272 | $0.001 |
+| DistilBERT, 1 epoch on 20,000 articles | 91.8% | 0.918 | 310 | no API cost |
+| RAG (gpt-4.1-mini + 5 nearest articles) | 91.7% | 0.917 | 309 | $0.166 |
+| gpt-4.1-mini alone | 83.1% | 0.825 | 829 | $0.039 |
 
-Trial on the same 300 random test articles for every method:
+- Retrieval searches 108,000 labelled articles, while DistilBERT trained on 20,000.
+- Alone, the LLM labels 771 Sci/Tech articles as Business. With retrieved examples that falls to 210.
+- RAG and retrieval only give the same answer on 96% of articles. Where only one of them is right, it is
+  retrieval 172 times and RAG 124 times (exact McNemar test, p = 0.006).
+- RAG and DistilBERT are level (p = 0.86).
+- Azure's content filter blocked 11 articles for the LLM alone and 5 for RAG. They count as wrong.
+- Costs use Azure Global Standard list prices on 2026-12-31. RAG's cost leaves out embedding the query,
+  which adds about $0.001 per 1,000 articles.
 
-| Method | Accuracy | Business/Sci-Tech mix-ups |
-| --- | --- | --- |
-| gpt-4.1-mini alone | 83.0% | 30 |
-| DistilBERT | 91.0% | 11 |
-| Retrieval only | 92.7% | 9 |
-| RAG (gpt-4.1-mini + 5 nearest articles) | 93.7% | 9 |
-
-With 300 articles, differences of a few points between the last three are within chance.
-The gap between the LLM alone and the rest is not.
+`python src/compare.py A.csv B.csv` compares any two prediction files this way.
 
 `results/runs.csv` and `results/predictions/` hold the full results for Power BI. Relate them on `run_id`.
 Prediction times were measured on a 4-core CPU without a GPU.
